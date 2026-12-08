@@ -1,0 +1,78 @@
+name: updates-sync
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'channel to point at the newest core build'
+        required: true
+        default: 'stable'
+  repository_dispatch:
+    types: [core-rom-released]
+  schedule:
+    - cron: '0 3 * * *'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+
+      - name: rebuild the manifest from the core repository
+        id: build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CORE_REPO: ${{ vars.CORE_REPO || 'sidoab18-hue/mario-contra' }}
+        run: |
+          set +e
+          python3 tools/updates/build_manifest.py --channel "${{ inputs.channel || 'stable' }}"
+          code=$?
+          echo "build_manifest exit=$code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = "0" ] || [ "$code" = "2" ] || exit "$code"
+
+      - name: validate the manifest (schema + invariants)
+        if: steps.build.outputs.code == '0'
+        run: python3 tools/updates/validate_manifest.py
+
+      - name: prove the published ROM verifies against the manifest
+        if: steps.build.outputs.code == '0'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, 'tools/updates')
+          import build_manifest as bm
+          ver, tag, src, rom = bm.find_rom()
+          open('/tmp/live.nes', 'wb').write(rom)
+          print(f'pulled {len(rom)} bytes from {src}')
+          PY
+          python3 tools/updates/verify_update.py --rom /tmp/live.nes --manifest manifest.json
+
+      - name: commit the synced manifest
+        if: steps.build.outputs.code == '0'
+        run: |
+          git config user.name 'updates-bot'
+          git config user.email 'updates-bot@users.noreply.github.com'
+          git add manifest.json channels releases
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+          else
+            git commit -m "chore(updates): sync manifest from ${{ vars.CORE_REPO || 'sidoab18-hue/mario-contra' }}"
+            git push
+          fi
+
+      - name: upload the manifest as an artefact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-manifest
+          path: |
+            manifest.json
+            channels
+            releases
+            schema

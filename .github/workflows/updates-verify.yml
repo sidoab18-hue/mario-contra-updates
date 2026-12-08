@@ -1,0 +1,58 @@
+name: updates-verify
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 4 * * *'
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+
+      - name: validate the committed manifest
+        run: python3 tools/updates/validate_manifest.py
+
+      - name: re-download every referenced ROM and re-check the hashes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          sys.path.insert(0, 'tools/updates')
+          import build_manifest as bm
+          man = json.load(open('manifest.json'))
+          ver, tag, src, rom = bm.find_rom()
+          got = hashlib.sha256(rom).hexdigest()
+          want = man['rom']['sha256']
+          print(f'live  {got}')
+          print(f'manif {want}')
+          if got != want:
+              print('MISMATCH: the published ROM no longer matches the manifest')
+              sys.exit(1)
+          ok = bm.rom_contract(rom)
+          print('contract:', json.dumps(ok))
+          sys.exit(0 if ok['ok'] else 1)
+          PY
+
+      - name: tamper test (a corrupted ROM must be rejected)
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess, sys
+          sys.path.insert(0, 'tools/updates')
+          import build_manifest as bm
+          ver, tag, src, rom = bm.find_rom()
+          bad = bytearray(rom)
+          bad[-1] ^= 0xFF
+          pathlib.Path('/tmp/tampered.nes').write_bytes(bytes(bad))
+          r = subprocess.run([sys.executable, 'tools/updates/verify_update.py',
+                              '--rom', '/tmp/tampered.nes', '--manifest', 'manifest.json'],
+                             capture_output=True, text=True)
+          print(r.stdout.strip())
+          if r.returncode == 0:
+              print('FAILED: the verifier accepted a tampered ROM')
+              sys.exit(1)
+          print('tamper test: rejected as expected')
+          PY

@@ -1,0 +1,43 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "mario-contra update manifest",
+ "type": "object",
+ "required": ["schema_version", "product", "generated_at", "current", "rom", "channels"],
+ "properties": {
+  "schema_version": {"type": "integer", "const": 1},
+  "product": {"type": "string", "const": "mario-contra"},
+  "generated_at": {"type": "string", "format": "date-time"},
+  "generated_by": {"type": "string"},
+  "current": {
+   "type": "object",
+   "required": ["channel", "version"],
+   "properties": {"channel": {"type": "string"}, "version": {"type": "string"}}
+  },
+  "rom": {
+   "type": "object",
+   "required": ["ok", "bytes", "prg_bytes", "chr_bytes", "mapper", "sha256"],
+   "properties": {
+    "ok": {"type": "boolean", "const": true},
+    "bytes": {"type": "integer", "const": 24592},
+    "prg_bytes": {"type": "integer", "const": 16384},
+    "chr_bytes": {"type": "integer", "const": 8192},
+    "mapper": {"type": "integer", "const": 0},
+    "tiles": {"type": "string"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "md5": {"type": "string", "pattern": "^[0-9a-f]{32}$"}
+   }
+  },
+  "channels": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["channel", "version", "rom_sha256"],
+    "properties": {"channel": {"type": "string"}, "version": {"type": "string"},
+                   "tag": {"type": ["string", "null"]},
+                   "updated_at": {"type": "string"},
+                   "rom_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+   }
+  },
+  "artefacts": {"type": "array", "items": {"type": "string"}}
+ }
+}
