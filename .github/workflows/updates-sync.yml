@@ -21,6 +21,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
 
+      - name: check the core repository is actually reachable
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CORE_REPO: ${{ vars.CORE_REPO || 'sidoab18-hue/mario-contra' }}
+        run: python3 tools/updates/smoke_test_fetch.py
+
       - name: rebuild the manifest from the core repository
         id: build
         env:
