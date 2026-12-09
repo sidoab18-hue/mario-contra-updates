@@ -12,6 +12,11 @@ import os
 import re
 import sys
 
+# exit 2 == "no manifest to validate yet": the updates repo has simply never
+# synced a core release. That is a not-yet state, not a verification failure, and
+# the workflow reports it with a loud warning instead of a red run.
+EXIT_NOT_SYNCED = 2
+
 HEX64 = re.compile(r'^[0-9a-f]{64}$')
 
 
@@ -57,7 +62,13 @@ def validate(val, spec, path, errs):
 
 
 def main():
-    man = json.load(open('manifest.json'))
+    path = os.environ.get('MANIFEST', 'manifest.json')
+    if not os.path.exists(path):
+        print(f'::warning::no {path} present: this repository has not synced a core '
+              'release yet, so there is nothing to validate. Run updates-sync '
+              '(or tag a core release, which dispatches it) and commit the result.')
+        return EXIT_NOT_SYNCED
+    man = json.load(open(path))
     schema = json.load(open('schema/manifest.schema.json'))
     errs = []
     validate(man, schema, 'manifest', errs)

@@ -7,17 +7,29 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
 
       - name: validate the committed manifest
-        run: python3 tools/updates/validate_manifest.py
+        id: validate
+        run: |
+          set +e
+          python3 tools/updates/validate_manifest.py
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 0 = valid, 2 = nothing synced yet (warned loudly above).
+          [ "$code" = "0" ] || [ "$code" = "2" ] || exit "$code"
+          if [ "$code" = "2" ]; then
+            echo "::notice::updates repo has not synced a core release yet;" \
+                 "integrity and tamper tests are skipped, not passed"
+          fi
 
       - name: re-download every referenced ROM and re-check the hashes
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: steps.validate.outputs.code == '0'
         run: |
           python3 - <<'PY'
           import hashlib, json, os, sys
@@ -38,6 +50,7 @@ jobs:
           PY
 
       - name: tamper test (a corrupted ROM must be rejected)
+        if: steps.validate.outputs.code == '0'
         run: |
           python3 - <<'PY'
           import json, pathlib, subprocess, sys
