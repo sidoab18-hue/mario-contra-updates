@@ -18,8 +18,8 @@
    "required": ["ok", "bytes", "prg_bytes", "chr_bytes", "mapper", "sha256"],
    "properties": {
     "ok": {"type": "boolean", "const": true},
-    "bytes": {"type": "integer", "const": 24592},
-    "prg_bytes": {"type": "integer", "const": 16384},
+    "bytes": {"type": "integer", "const": 40976},
+    "prg_bytes": {"type": "integer", "const": 32768},
     "chr_bytes": {"type": "integer", "const": 8192},
     "mapper": {"type": "integer", "const": 0},
     "tiles": {"type": "string"},
