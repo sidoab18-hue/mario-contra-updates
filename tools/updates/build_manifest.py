@@ -38,12 +38,30 @@ def gh(path):
         return json.loads(r.read())
 
 
-def dl(url):
+def dl(url, accept='application/octet-stream'):
+    """Download a release asset or an Actions artifact archive.
+
+    Artifact archives must NOT be asked for as application/octet-stream: the API
+    answers 415 Unsupported Media Type and the sync silently reports "nothing to
+    sync" (which is exactly how this repo stayed without a manifest). They also
+    answer with a 302 to blob storage that must be followed without the bearer
+    token, so the Authorization header is dropped across the redirect.
+    """
     req = urllib.request.Request(url)
-    req.add_header('Accept', 'application/octet-stream')
+    req.add_header('Accept', accept)
     if TOKEN:
         req.add_header('Authorization', 'Bearer ' + TOKEN)
-    with urllib.request.urlopen(req, timeout=180) as r:
+
+    class NoAuthRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            new = super().redirect_request(req, fp, code, msg, headers, newurl)
+            if new is not None:
+                new.remove_header('Authorization')
+                new.add_unredirected_header('Authorization', '')
+            return new
+
+    opener = urllib.request.build_opener(NoAuthRedirect)
+    with opener.open(req, timeout=180) as r:
         return r.read()
 
 
@@ -53,8 +71,9 @@ def rom_contract(data):
     prg, chr_ = data[4], data[5]
     mapper = (data[6] >> 4) | (data[7] & 0xF0)
     prg_bytes, chr_bytes = prg * 16384, chr_ * 8192
+    # NROM-256: 2 x 16 KiB PRG = 32768 B, 1 x 8 KiB CHR = 8192 B, mapper 0.
     ok = (len(data) == 16 + prg_bytes + chr_bytes and mapper == 0
-          and prg_bytes == 16384 and chr_bytes == 8192)
+          and prg_bytes == 32768 and chr_bytes == 8192)
     return {
         'ok': ok,
         'bytes': len(data),
@@ -62,6 +81,7 @@ def rom_contract(data):
         'chr_bytes': chr_bytes,
         'mapper': mapper,
         'tiles': '8x8 2bpp',
+        'geometry': 'NROM-256',
         'sha256': hashlib.sha256(data).hexdigest(),
         'md5': hashlib.md5(data).hexdigest(),
     }
@@ -83,7 +103,11 @@ def find_rom():
         for a in gh(f"/repos/{CORE}/actions/runs/{run['id']}/artifacts")['artifacts']:
             if a['name'] != 'mario-contra-rom' or a['expired']:
                 continue
-            z = zipfile.ZipFile(io.BytesIO(dl(a['archive_download_url'])))
+            raw = dl(a['archive_download_url'], accept='application/zip')
+            if raw[:4] == b'NES\x1a':        # some builds publish the bare ROM
+                return f"run-{run['id']}", None, \
+                    f"workflow run {run['id']} artifact {a['name']}", raw
+            z = zipfile.ZipFile(io.BytesIO(raw))
             for n in z.namelist():
                 if n.endswith('.nes'):
                     ver = f"run-{run['id']}"
