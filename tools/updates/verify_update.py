@@ -21,8 +21,11 @@ def rom_contract(data):
         return False, {'reason': 'bad iNES magic'}
     prg, chr_ = data[4], data[5]
     mapper = (data[6] >> 4) | (data[7] & 0xF0)
+    # NROM-256: 2 x 16 KiB PRG (32768 B) + 1 x 8 KiB CHR (8192 B), mapper 0.
+    # This pinned NROM-128 (16384) and rejected every ROM the core actually
+    # builds, so the update channel could never verify a real release.
     size_ok = len(data) == 16 + prg * 16384 + chr_ * 8192
-    return (size_ok and mapper == 0 and prg * 16384 == 16384 and chr_ * 8192 == 8192,
+    return (size_ok and mapper == 0 and prg * 16384 == 32768 and chr_ * 8192 == 8192,
             {'bytes': len(data), 'prg_banks': prg, 'chr_banks': chr_, 'mapper': mapper})
 
 
