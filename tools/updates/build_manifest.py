@@ -20,7 +20,9 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -41,30 +43,43 @@ def gh(path):
 def dl(url, accept=None):
     """Download a release asset or an Actions artifact archive.
 
-    Artifact archives answer 415 Unsupported Media Type for BOTH
-    "application/octet-stream" and "application/zip" - only the wildcard is
-    accepted (verified against the live API). The old code sent octet-stream and
-    the sync silently reported "nothing to sync", which is exactly how this repo
-    stayed without a manifest. The archive also redirects to blob storage, so the
-    bearer token is dropped across the redirect.
+    Three things about this endpoint cost a lot of silence:
+
+    * artifact archives answer 415 Unsupported Media Type for BOTH
+      "application/octet-stream" and "application/zip" - only "Accept: */*"
+      works, and the old code sent octet-stream, so the sync reported
+      "nothing to sync" while the core had dozens of good builds;
+    * the request answers 302 to signed blob storage. urllib either forwards an
+      empty Authorization header (storage answers 400) or re-signs badly (401),
+      so the transfer is done with curl, which drops the Authorization header on
+      a cross-host redirect by default;
+    * the header is handed to curl through a 0600 config file, never on the
+      command line, so the token cannot show up in a process listing or a log.
     """
-    req = urllib.request.Request(url)
+    argv = ['curl', '-sS', '--fail', '-L', '--max-time', '180', '-o', '-']
     if accept:
-        req.add_header('Accept', accept)
+        argv += ['-H', f'Accept: {accept}']
+    cfg = None
     if TOKEN:
-        req.add_header('Authorization', 'Bearer ' + TOKEN)
-
-    class NoAuthRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
-            new = super().redirect_request(req, fp, code, msg, headers, newurl)
-            if new is not None:
-                new.remove_header('Authorization')
-                new.add_unredirected_header('Authorization', '')
-            return new
-
-    opener = urllib.request.build_opener(NoAuthRedirect)
-    with opener.open(req, timeout=180) as r:
-        return r.read()
+        import tempfile
+        fd, cfg = tempfile.mkstemp(prefix='gh-hdr-', dir='/tmp')
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w') as fh:
+            fh.write(f'header = "Authorization: Bearer {TOKEN}"\n')
+        argv += ['-K', cfg]
+    argv.append(url)
+    try:
+        r = subprocess.run(argv, capture_output=True)
+    finally:
+        if cfg:
+            try:
+                os.unlink(cfg)
+            except OSError:
+                pass
+    if r.returncode != 0:
+        raise RuntimeError(f'curl exit {r.returncode} for {url.split("?")[0]}: '
+                           f'{r.stderr.decode()[:200].strip()}')
+    return r.stdout
 
 
 def rom_contract(data):
