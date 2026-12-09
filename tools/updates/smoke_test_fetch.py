@@ -42,7 +42,7 @@ def main():
     if not arts:
         print('SMOKE FAIL: the run has no unexpired artifacts')
         return 1
-    raw = bm.dl(arts[0]['archive_download_url'], accept='application/zip')
+    raw = bm.dl(arts[0]['archive_download_url'], accept='*/*')
     print(f'downloaded {len(raw)} bytes, magic={raw[:4]!r}')
     if raw[:2] == b'PK':
         z = zipfile.ZipFile(io.BytesIO(raw))

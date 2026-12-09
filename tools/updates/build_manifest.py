@@ -38,17 +38,19 @@ def gh(path):
         return json.loads(r.read())
 
 
-def dl(url, accept='application/octet-stream'):
+def dl(url, accept=None):
     """Download a release asset or an Actions artifact archive.
 
-    Artifact archives must NOT be asked for as application/octet-stream: the API
-    answers 415 Unsupported Media Type and the sync silently reports "nothing to
-    sync" (which is exactly how this repo stayed without a manifest). They also
-    answer with a 302 to blob storage that must be followed without the bearer
-    token, so the Authorization header is dropped across the redirect.
+    Artifact archives answer 415 Unsupported Media Type for BOTH
+    "application/octet-stream" and "application/zip" - only the wildcard is
+    accepted (verified against the live API). The old code sent octet-stream and
+    the sync silently reported "nothing to sync", which is exactly how this repo
+    stayed without a manifest. The archive also redirects to blob storage, so the
+    bearer token is dropped across the redirect.
     """
     req = urllib.request.Request(url)
-    req.add_header('Accept', accept)
+    if accept:
+        req.add_header('Accept', accept)
     if TOKEN:
         req.add_header('Authorization', 'Bearer ' + TOKEN)
 
@@ -103,7 +105,7 @@ def find_rom():
         for a in gh(f"/repos/{CORE}/actions/runs/{run['id']}/artifacts")['artifacts']:
             if a['name'] != 'mario-contra-rom' or a['expired']:
                 continue
-            raw = dl(a['archive_download_url'], accept='application/zip')
+            raw = dl(a['archive_download_url'], accept='*/*')
             if raw[:4] == b'NES\x1a':        # some builds publish the bare ROM
                 return f"run-{run['id']}", None, \
                     f"workflow run {run['id']} artifact {a['name']}", raw
