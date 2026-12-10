@@ -1,0 +1,21 @@
+{
+ "product": "mario-contra",
+ "version": "run-48440829582",
+ "tag": null,
+ "channel": "stable",
+ "published_at": "2026-12-10T04:37:18Z",
+ "source": "workflow run 48440829582 artifact mario-contra.nes",
+ "core_repo": "sidoab18-hue/mario-contra",
+ "rom": {
+  "ok": true,
+  "bytes": 40976,
+  "prg_bytes": 32768,
+  "chr_bytes": 8192,
+  "mapper": 0,
+  "tiles": "8x8 2bpp",
+  "geometry": "NROM-256",
+  "sha256": "c755f852ef31dfb43b2dd620e61f80652d78ae08e9d5488dafec1f3e3dc41511",
+  "md5": "ebd1cead87f2404f0ec714ea50932171"
+ },
+ "notes": "ROM 40976 bytes, PRG 32768 B, CHR 8192 B, mapper 0"
+}

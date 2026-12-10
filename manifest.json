@@ -1,20 +1,20 @@
 {
  "schema_version": 1,
  "product": "mario-contra",
- "generated_at": "2026-12-09T23:06:50Z",
+ "generated_at": "2026-12-10T04:37:18Z",
  "generated_by": "mario-contra-updates/tools/updates/build_manifest.py",
  "channels": {
   "stable": {
    "channel": "stable",
-   "version": "run-48425008398",
+   "version": "run-48440829582",
    "tag": null,
-   "updated_at": "2026-12-09T23:06:50Z",
-   "rom_sha256": "c872eb054c867985c5063878abf2c0c4357643365952e1b57555cedd69f18902"
+   "updated_at": "2026-12-10T04:37:18Z",
+   "rom_sha256": "c755f852ef31dfb43b2dd620e61f80652d78ae08e9d5488dafec1f3e3dc41511"
   }
  },
  "current": {
   "channel": "stable",
-  "version": "run-48425008398"
+  "version": "run-48440829582"
  },
  "rom": {
   "ok": true,
@@ -24,10 +24,11 @@
   "mapper": 0,
   "tiles": "8x8 2bpp",
   "geometry": "NROM-256",
-  "sha256": "c872eb054c867985c5063878abf2c0c4357643365952e1b57555cedd69f18902",
-  "md5": "18856a9efe46823ababe0b52f06825fb"
+  "sha256": "c755f852ef31dfb43b2dd620e61f80652d78ae08e9d5488dafec1f3e3dc41511",
+  "md5": "ebd1cead87f2404f0ec714ea50932171"
  },
  "artefacts": [
-  "releases/run-48425008398.json"
+  "releases/run-48425008398.json",
+  "releases/run-48440829582.json"
  ]
 }

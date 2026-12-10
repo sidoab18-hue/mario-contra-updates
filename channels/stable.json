@@ -1,7 +1,7 @@
 {
  "channel": "stable",
- "version": "run-48425008398",
+ "version": "run-48440829582",
  "tag": null,
- "updated_at": "2026-12-09T23:06:50Z",
- "rom_sha256": "c872eb054c867985c5063878abf2c0c4357643365952e1b57555cedd69f18902"
+ "updated_at": "2026-12-10T04:37:18Z",
+ "rom_sha256": "c755f852ef31dfb43b2dd620e61f80652d78ae08e9d5488dafec1f3e3dc41511"
 }
